@@ -1,0 +1,52 @@
+# dependências
+/node_modules
+
+# Next.js
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# build
+/build
+
+# variáveis de ambiente (o modelo .env.example é versionado)
+.env
+.env*.local
+.env.development
+.env.production
+!.env.example
+
+# banco do modo local
+/.local-db/
+
+# Supabase CLI
+/supabase/.temp/
+/supabase/.branches/
+
+# testes
+/coverage/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# Python (scripts de seed)
+__pycache__/
+*.pyc
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# sistema e editores
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Vercel
+.vercel
