@@ -9,13 +9,13 @@ Plataforma de acompanhamento nutricional: diário alimentar com dados da TACO, c
 Requer Node.js 20.9 ou mais recente.
 
 ```bash
-git clone <url-do-repositório> nutriflow
+git clone https://github.com/7jlucas/nutriflow nutriflow
 cd nutriflow
 npm install
 npm run dev                     # http://localhost:3000
 ```
 
-Sem nenhuma configuração o app sobe no **modo local** (detalhes abaixo): crie uma conta em `/signup` e use tudo, sem banco externo.
+Sem nenhuma configuração o app sobe no **modo local** (detalhes abaixo). O banco começa vazio de usuários: crie uma conta em `/signup` e use tudo, sem banco externo.
 
 ## Funcionalidades
 
@@ -25,6 +25,7 @@ Sem nenhuma configuração o app sobe no **modo local** (detalhes abaixo): crie 
 - **Receitas** com nutrição calculada pelos ingredientes, favoritas e criação própria
 - **Planos alimentares** diários e semanais, com lista de compras, separados do consumo real
 - **Progresso**: peso, medidas, marcos e água
+- **Lembretes** com o app aberto (notificação do navegador ou aviso na tela)
 - **Relatórios** com gráficos e exportação em CSV e PDF
 - **AI Nutrition Lab** (opcional): assistente que sugere cardápios usando ferramentas determinísticas do app
 - **LGPD**: exportação completa dos dados e exclusão de conta
@@ -47,22 +48,42 @@ Sem nenhuma configuração o app sobe no **modo local** (detalhes abaixo): crie 
 
 Fontes tipográficas (OFL, via `next/font/google`, baixadas no build e servidas pelo próprio app): **Archivo** condensada (títulos) e **Instrument Sans** (texto, números tabulares).
 
+## Variáveis de ambiente
+
+Todas são opcionais. Copie o modelo e preencha só as que for usar (no PowerShell, `Copy-Item .env.example .env.local`):
+
+```bash
+cp .env.example .env.local
+```
+
+A página `/setup` mostra quais estão definidas. Nas variáveis com alternativa ("ou"), defina só uma: uma linha vazia conta como definida e impede o app de usar a outra.
+
+| Variável | Para quê |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | URL do projeto Supabase. Sem ela, o app usa o modo local |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ou `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Chave pública do Supabase (uma das duas) |
+| `SUPABASE_SERVICE_ROLE_KEY` ou `SUPABASE_SECRET_KEY` | Somente servidor. Necessária para a exclusão de conta |
+| `NEXT_PUBLIC_SITE_URL` | URL pública do app, usada nos links de e-mail (confirmação e recuperação de senha) |
+| `NEXT_PUBLIC_APP_TZ` | Fuso horário dos dias do diário. Padrão: `America/Sao_Paulo` |
+| `ANTHROPIC_API_KEY` | Ativa o AI Nutrition Lab |
+| `AI_MODEL` | Modelo usado pelo AI Lab. Padrão: `claude-sonnet-4-5` |
+| `AI_BASE_URL` (ou `ANTHROPIC_BASE_URL`) | Endereço da API. Padrão: `https://api.anthropic.com`. Útil para apontar para um mock |
+| `LOCAL_DB_DIR` | Pasta do banco do modo local. Padrão: `.local-db` |
+| `LOCAL_AUTH_SECRET` | Segredo que assina o cookie de sessão do modo local. Tem um valor padrão fixo, então defina um próprio se o app não for só seu |
+
+Variáveis usadas apenas nos testes: `SUPABASE_TEST_URL`, `SUPABASE_TEST_ANON_KEY`, `BASE_URL`, `E2E_AI`, `MAIL_DIR`, `SHOTS_DIR` (veja [Testes](#testes)).
+
 ## Como rodar
 
 ### Modo local (sem Supabase)
 
-Sem `NEXT_PUBLIC_SUPABASE_URL` e chave definidas, o app roda sozinho: auth e dados ficam em `.local-db/nutriflow.json`, criado na primeira execução já com a TACO e as receitas (`src/lib/local-db`). Basta `npm install` e `npm run dev`, criar uma conta em `/signup` e usar. As regras de acesso das policies RLS são aplicadas em memória. Não há envio de e-mail (recuperação de senha não tem efeito). Para recomeçar do zero, apague a pasta `.local-db`. Serve só para testes na sua máquina.
-
-Conta de teste usada na verificação do modo local: `demo@nutriflow.test` / `demo12345`.
+Sem `NEXT_PUBLIC_SUPABASE_URL` e uma chave pública definidas, o app roda sozinho: auth e dados ficam em `.local-db/nutriflow.json`, criado na primeira execução já com a TACO e as receitas (`src/lib/local-db`). Nenhuma conta vem pronta: crie a sua em `/signup`. As regras de acesso das policies RLS são aplicadas em memória. Não há envio de e-mail (recuperação de senha não tem efeito). Para recomeçar do zero, apague a pasta `.local-db`. Serve só para testes na sua máquina.
 
 ### Com Supabase
 
-```bash
-npm install
-cp .env.example .env.local      # preencha as chaves do Supabase
-```
+Copie o `.env.example` para `.env.local` e preencha as variáveis do Supabase (veja [Variáveis de ambiente](#variáveis-de-ambiente)) e siga os passos abaixo.
 
-### 1. Banco de dados
+#### 1. Banco de dados
 
 **Supabase na nuvem**
 ```bash
@@ -77,21 +98,34 @@ npx supabase start              # usa supabase/config.toml e aplica as migration
 ```
 Copie a `API URL`, a `anon/publishable key` e a `service_role key` exibidas para o `.env.local`.
 
-### 2. App
+#### 2. App
 ```bash
 npm run dev                     # http://localhost:3000
 npm run build && npm start      # produção
 ```
 
-Sem as variáveis do Supabase, o app usa o modo local. A página `/setup` mostra quais variáveis estão definidas.
-
 ## Testes
 
 ```bash
-npm test                        # 40 testes: cálculos (porções, unidades, Mifflin-St Jeor, somas, plano, CSV) e banco do modo local
-SUPABASE_TEST_URL=... SUPABASE_TEST_ANON_KEY=... npm run test:integration   # RLS e integridade contra um Supabase real
-npm run build && npm start &    # servidor apontando para um Supabase de TESTE
-npx playwright test             # E2E desktop + mobile + acessibilidade (axe WCAG A/AA)
+npm test                        # testes unitários: cálculos (porções, unidades, Mifflin-St Jeor, somas, plano, CSV) e banco do modo local
+npm run typecheck               # checagem de tipos
+npm run lint
+```
+
+**Integração (RLS e integridade)**, contra um Supabase real:
+```bash
+SUPABASE_TEST_URL=... SUPABASE_TEST_ANON_KEY=... npm run test:integration
+```
+No PowerShell, defina as variáveis antes: `$env:SUPABASE_TEST_URL="..."; $env:SUPABASE_TEST_ANON_KEY="..."; npm run test:integration`.
+
+**E2E** (desktop + mobile + acessibilidade axe WCAG A/AA). Em um terminal, suba o servidor apontando para um Supabase de **teste**:
+```bash
+npm run build
+npm start
+```
+Em outro terminal:
+```bash
+npm run test:e2e                # equivale a npx playwright test; use BASE_URL para outro endereço
 ```
 - O teste do AI Lab roda com `E2E_AI=1` e um servidor com `ANTHROPIC_API_KEY` (ou um mock compatível em `AI_BASE_URL`).
 - O teste de recuperação de senha roda com `MAIL_DIR` apontando para a caixa de um SMTP de teste.
@@ -119,18 +153,21 @@ src/
   proxy.ts                renovação de sessão e proteção otimista de rotas
 supabase/migrations/      schema + RLS + seed TACO (597 alimentos) + 20 receitas
 scripts/                  geradores dos seeds a partir da planilha oficial da TACO
+references/               planilha original da TACO 4ª ed.
 ```
+
+Os seeds já vêm gerados em `supabase/migrations`. Para gerá-los de novo (`npm run db:seed:taco` e `npm run db:seed:recipes`) é preciso Python 3 com o pacote `xlrd`.
 
 ### Precisão dos dados
 - **Fonte:** TACO 4ª ed. (NEPA/UNICAMP, 2011), extraída da planilha oficial por `scripts/build_taco_seed.py`. Valores por 100 g de parte comestível.
-- Legendas preservadas em `nutrient_flags`: `Tr` (traço → 0), `NA` (não aplicável → 0 em macros), `*` (amostra em reavaliação → **sem valor**). Ex.: leite de vaca fluido não tem energia na 4ª ed.; o app bloqueia o registro e sugere alternativas ou cadastro por rótulo.
+- Legendas preservadas em `nutrient_flags`: `Tr` (traço → 0), `NA` (não aplicável → 0 em macros), `*` (amostra em reavaliação → **sem valor**). Ex.: o leite de vaca integral e o desnatado UHT não têm energia na 4ª ed.; o app bloqueia o registro e sugere alternativas ou cadastro por rótulo.
 - **Fórmula:** valor da porção = valor de referência × quantidade ÷ quantidade de referência. ml↔g só com densidade cadastrada (bebidas: ≈1 g/ml, marcado como estimativa). Medidas caseiras só com conversão em gramas definida pelo usuário.
 - **Autoridade no servidor:** o cliente nunca envia calorias. Server actions leem o alimento/receita do banco (com RLS) e gravam um *snapshot* nutricional no diário. A pré-visualização no cliente usa a mesma biblioteca.
 - **Receitas:** nutrição = soma dos ingredientes no estado listado ÷ rendimento; a base do cálculo aparece em cada receita.
 - **Planejado ≠ consumido:** `meal_plans`/`meal_plan_items` são separados de `diary_entries`.
 
 ### Metas e segurança
-Mifflin-St Jeor + fator de atividade; déficit máximo de 500 kcal (≤ 20% do gasto), superávit ≤ 350 kcal, pisos de 1.200/1.500 kcal, alerta para ritmo > 1% do peso/semana. Menores de 18 anos e quem indica gestação/condição médica/histórico de TA **não** recebem meta automática. Metas manuais abaixo de 1.200 kcal exigem confirmação de acompanhamento profissional.
+Mifflin-St Jeor + fator de atividade; déficit máximo de 500 kcal (≤ 20% do gasto), superávit ≤ 350 kcal, pisos de 1.200/1.500 kcal, alerta para ritmo > 1% do peso/semana. Menores de 18 anos e quem indica gestação, condição médica ou histórico de transtorno alimentar **não** recebem meta automática. Metas manuais abaixo de 1.200 kcal exigem confirmação de acompanhamento profissional.
 
 ### IA
 A IA escolhe; o app calcula. Ferramentas: `search_foods`, `list_recipes` (já filtradas por alergias/restrições), `propose_plan`, `propose_meal`. Os totais exibidos nos cartões vêm de funções determinísticas; receitas que violam restrições são rejeitadas no servidor. O provedor recebe apenas objetivo, metas, restrições e a mensagem, sem nome ou e-mail. Limite de 40 mensagens/hora por usuário.
